@@ -110,7 +110,7 @@ class AvanceRegistroNotasController extends Controller
 
         $estudiantesPorAula = DB::table('matriculas as m')
             ->whereIn('m.aula_id', $aulaIds)
-            ->whereIn('m.estado', [Matricula::ESTADO_ACTIVA, Matricula::ESTADO_RETIRADA])
+            ->where('m.estado', Matricula::ESTADO_ACTIVA)
             ->select('m.aula_id', DB::raw('COUNT(m.id) as total_estudiantes'))
             ->groupBy('m.aula_id')
             ->pluck('total_estudiantes', 'm.aula_id');
@@ -140,7 +140,7 @@ class AvanceRegistroNotasController extends Controller
             })
             ->join('matriculas as m', 'm.id', '=', 'n.matricula_id')
             ->whereIn('m.aula_id', $aulaIds)
-            ->whereIn('m.estado', [Matricula::ESTADO_ACTIVA, Matricula::ESTADO_RETIRADA])
+            ->where('m.estado', Matricula::ESTADO_ACTIVA)
             ->where('n.periodo_id', $periodoId)
             ->where('n.tipo_evaluacion', 'BIMESTRAL')
             ->whereNotNull('n.nota')
@@ -160,7 +160,7 @@ class AvanceRegistroNotasController extends Controller
 
         $todosMatriculaIds = DB::table('matriculas as m')
             ->whereIn('m.aula_id', $aulaIds)
-            ->whereIn('m.estado', [Matricula::ESTADO_ACTIVA, Matricula::ESTADO_RETIRADA])
+            ->where('m.estado', Matricula::ESTADO_ACTIVA)
             ->pluck('m.id');
 
         $registradosCT = $todosMatriculaIds->isNotEmpty()
@@ -513,7 +513,7 @@ class AvanceRegistroNotasController extends Controller
 
         $matriculas = Matricula::with('alumno')
             ->where('aula_id', $aulaId)
-            ->whereIn('estado', [Matricula::ESTADO_ACTIVA, Matricula::ESTADO_RETIRADA])
+            ->where('estado', Matricula::ESTADO_ACTIVA)
             ->orderBy('id')
             ->get();
 
