@@ -49,6 +49,7 @@
     @if($pendiente)
         <div class="card mb-4"><div class="card-body">
             <h5>Confirmar importación</h5>
+            <p>Archivo ZIP: {{ $pendiente['archivo_zip'] ?? 'No disponible; vuelva a cargar el ZIP' }}</p>
             <p>Se guardarán {{ count($pendiente['resultados']) }} registros. Los registros señalados como reemplazo actualizarán el DNI y año existentes.</p>
             @if(count($pendiente['errores']))
                 <div class="alert alert-warning">No se importarán los siguientes archivos:
@@ -67,6 +68,27 @@
             </div>
         </div></div>
     @endif
+
+    <div class="mb-4">
+        <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalLotes">Ver lotes importados</button>
+    </div>
+    <div class="modal fade" id="modalLotes" tabindex="-1" aria-labelledby="modalLotesTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalLotesTitulo">Importaciones por archivo ZIP</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p>Solo se muestran importaciones agrupadas; la cantidad corresponde a los registros que aún pertenecen a cada lote.</p>
+                <form id="buscarLotes" class="d-flex gap-2 mb-3">
+                    <label class="visually-hidden" for="busquedaLotes">Buscar ZIP</label>
+                    <input id="busquedaLotes" name="buscar" class="form-control" maxlength="255" placeholder="Buscar por nombre de ZIP">
+                    <button class="btn btn-primary" type="submit">Buscar</button>
+                </form>
+                <div id="resultadosLotes" aria-live="polite"></div>
+            </div>
+        </div></div>
+    </div>
 
     <form method="GET" class="row g-2 mb-3">
         <div class="col-md-6"><input name="search" class="form-control" value="{{ $search }}" placeholder="Buscar por DNI o archivo"></div>
@@ -104,4 +126,59 @@
         </table>
     </div><div class="card-footer">{{ $registros->links() }}</div></div>
 </div>
+@endsection
+
+@section('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modal = document.getElementById('modalLotes');
+    const form = document.getElementById('buscarLotes');
+    const campo = document.getElementById('busquedaLotes');
+    const resultados = document.getElementById('resultadosLotes');
+    const endpoint = @json(route('admin.situaciones-finales.lotes.index'));
+    let solicitud = null;
+
+    async function cargarLotes(url) {
+        if (solicitud) solicitud.abort();
+        const actual = new AbortController();
+        solicitud = actual;
+        resultados.textContent = 'Cargando importaciones...';
+        try {
+            const respuesta = await fetch(url, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                signal: actual.signal
+            });
+            if (!respuesta.ok || respuesta.redirected) throw new Error('No se pudo cargar la lista.');
+            const html = await respuesta.text();
+            if (solicitud === actual) resultados.innerHTML = html;
+        } catch (error) {
+            if (error.name !== 'AbortError' && solicitud === actual) {
+                resultados.textContent = 'No se pudieron cargar los lotes. Verifique su sesión e inténtelo nuevamente.';
+            }
+        }
+    }
+
+    modal.addEventListener('show.bs.modal', function () {
+        const url = new URL(endpoint, window.location.href);
+        url.searchParams.set('buscar', campo.value);
+        cargarLotes(url);
+    });
+    form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        const url = new URL(endpoint, window.location.href);
+        url.searchParams.set('buscar', campo.value);
+        cargarLotes(url);
+    });
+    resultados.addEventListener('click', function (event) {
+        const enlace = event.target.closest('.paginacion-lotes a');
+        if (!enlace) return;
+        event.preventDefault();
+        cargarLotes(enlace.href);
+    });
+    modal.addEventListener('hidden.bs.modal', function () {
+        if (solicitud) solicitud.abort();
+        solicitud = null;
+    });
+});
+</script>
 @endsection

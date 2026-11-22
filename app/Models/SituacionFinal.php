@@ -8,7 +8,7 @@ class SituacionFinal extends Model
 {
     protected $table = 'situaciones_finales';
 
-    protected $fillable = ['dni', 'anio', 'situacion', 'cursos', 'archivo'];
+    protected $fillable = ['dni', 'anio', 'situacion', 'cursos', 'archivo', 'lote_id'];
 
     protected $casts = ['cursos' => 'array', 'anio' => 'integer'];
 

@@ -9,6 +9,22 @@ use Tests\TestCase;
 
 class MigracionSituacionFinalTest extends TestCase
 {
+    public function test_migracion_de_lotes_conserva_registros_anteriores(): void
+    {
+        Schema::create('situaciones_finales', function (Blueprint $table) {
+            $table->id();
+            $table->string('dni');
+        });
+        DB::table('situaciones_finales')->insert(['dni' => '00123456']);
+        $migracion = require database_path('migrations/2026_11_22_000001_add_lotes_situaciones_finales.php');
+        $migracion->up();
+        $this->assertTrue(Schema::hasTable('lotes_situaciones_finales'));
+        $this->assertDatabaseHas('situaciones_finales', ['dni' => '00123456', 'lote_id' => null]);
+        $migracion->down();
+        $this->assertFalse(Schema::hasTable('lotes_situaciones_finales'));
+        $this->assertDatabaseHas('situaciones_finales', ['dni' => '00123456']);
+    }
+
     public function test_crea_tabla_y_modulo_con_acceso_inicial_de_administrador(): void
     {
         Schema::create('modulos', function (Blueprint $table) {

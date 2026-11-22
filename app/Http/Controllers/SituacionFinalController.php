@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\SituacionFinal;
+use App\Models\LoteSituacionFinal;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -30,9 +31,26 @@ class SituacionFinalController extends Controller
         ]);
     }
 
+    public function listarLotes(Request $request)
+    {
+        $datos = $request->validate(['buscar' => ['nullable', 'string', 'max:255']]);
+        $buscar = trim($datos['buscar'] ?? '');
+        $lotes = LoteSituacionFinal::withCount('situaciones')
+            ->when($buscar !== '', fn ($q) => $q->where('archivo_zip', 'like', "%{$buscar}%"))
+            ->orderByDesc('id')
+            ->paginate(10)
+            ->appends(['buscar' => $buscar]);
+
+        return view('situaciones-finales.partials.lotes', compact('lotes'));
+    }
+
     public function importar(Request $request)
     {
         $request->validate(['archivo' => ['required', 'file', 'mimes:zip', 'max:51200']]);
+        $nombreZip = $request->file('archivo')->getClientOriginalName();
+        if (mb_strlen($nombreZip) > 255) {
+            throw ValidationException::withMessages(['archivo' => 'El nombre del ZIP no debe superar 255 caracteres.']);
+        }
         $request->session()->forget('situaciones_importacion');
         $proceso = new Process([
             config('services.situaciones.python'),
@@ -69,6 +87,7 @@ class SituacionFinalController extends Controller
             $registro['version'] = $existente ? $this->version($existente) : null;
         }
         unset($registro);
+        $datos['archivo_zip'] = $nombreZip;
         $datos['token'] = Str::random(40);
         $request->session()->put('situaciones_importacion', $datos);
 
@@ -78,16 +97,18 @@ class SituacionFinalController extends Controller
     public function confirmar(Request $request)
     {
         $datos = $request->session()->get('situaciones_importacion');
-        if (!$datos || empty($datos['resultados']) || !hash_equals($datos['token'], (string) $request->input('token'))) {
+        if (!$datos || empty($datos['resultados']) || empty($datos['archivo_zip']) || !hash_equals($datos['token'], (string) $request->input('token'))) {
             throw ValidationException::withMessages(['archivo' => 'La revisión pendiente cambió o ya no está disponible. Revise la importación nuevamente.']);
         }
         DB::transaction(function () use ($datos) {
+            $lote = LoteSituacionFinal::create(['archivo_zip' => $datos['archivo_zip']]);
             foreach ($datos['resultados'] as $registro) {
                 $existente = SituacionFinal::where('dni', $registro['dni'])->where('anio', $registro['anio'])->lockForUpdate()->first();
                 if (($existente ? $this->version($existente) : null) !== $registro['version']) {
                     throw ValidationException::withMessages(['archivo' => 'Los registros cambiaron desde la revisión. Vuelva a importar el ZIP antes de confirmar.']);
                 }
                 unset($registro['version']);
+                $registro['lote_id'] = $lote->id;
                 SituacionFinal::updateOrCreate(['dni' => $registro['dni'], 'anio' => $registro['anio']], $registro);
             }
         });
@@ -99,6 +120,31 @@ class SituacionFinalController extends Controller
     {
         $request->session()->forget('situaciones_importacion');
         return redirect()->route('admin.situaciones-finales.index');
+    }
+
+    public function confirmarEliminarLote(LoteSituacionFinal $lote)
+    {
+        $lote->loadCount('situaciones');
+        return view('situaciones-finales.eliminar-lote', compact('lote'));
+    }
+
+    public function eliminarLote(Request $request, LoteSituacionFinal $lote)
+    {
+        $datos = $request->validate([
+            'confirmar' => ['accepted'],
+            'cantidad' => ['required', 'integer', 'min:0'],
+        ], ['confirmar.accepted' => 'Debe confirmar la eliminación del lote.']);
+        $cantidad = DB::transaction(function () use ($lote, $datos) {
+            $lote = LoteSituacionFinal::whereKey($lote->id)->lockForUpdate()->firstOrFail();
+            $actual = $lote->situaciones()->lockForUpdate()->get(['id'])->count();
+            if ($actual !== (int) $datos['cantidad']) {
+                throw ValidationException::withMessages(['cantidad' => 'El número de registros cambió. Revise el lote nuevamente antes de eliminarlo.']);
+            }
+            $eliminados = $lote->situaciones()->delete();
+            $lote->delete();
+            return $eliminados;
+        });
+        return redirect()->route('admin.situaciones-finales.index')->with('success', "Lote eliminado: {$cantidad} registros eliminados.");
     }
 
     public function store(Request $request)
@@ -151,6 +197,6 @@ class SituacionFinalController extends Controller
 
     private function version(SituacionFinal $registro): string
     {
-        return hash('sha256', json_encode($registro->only(['id', 'dni', 'anio', 'situacion', 'cursos', 'archivo', 'updated_at'])));
+        return hash('sha256', json_encode($registro->only(['id', 'dni', 'anio', 'situacion', 'cursos', 'archivo', 'lote_id', 'updated_at'])));
     }
 }

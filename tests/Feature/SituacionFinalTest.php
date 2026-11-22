@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\SituacionFinal;
+use App\Models\LoteSituacionFinal;
+use App\Models\User;
+use App\Models\Role;
 use App\Http\Middleware\ModuloMiddleware;
 use App\Http\Controllers\LibretaController;
 use App\Models\Alumno;
@@ -24,6 +27,11 @@ class SituacionFinalTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Schema::create('lotes_situaciones_finales', function (Blueprint $table) {
+            $table->id();
+            $table->string('archivo_zip');
+            $table->timestamps();
+        });
         Schema::create('situaciones_finales', function (Blueprint $table) {
             $table->id();
             $table->string('dni');
@@ -31,6 +39,7 @@ class SituacionFinalTest extends TestCase
             $table->string('situacion');
             $table->json('cursos');
             $table->string('archivo');
+            $table->foreignId('lote_id')->nullable()->constrained('lotes_situaciones_finales')->restrictOnDelete();
             $table->timestamps();
             $table->unique(['dni', 'anio']);
         });
@@ -38,7 +47,7 @@ class SituacionFinalTest extends TestCase
 
     public function test_las_rutas_estan_protegidas_por_autenticacion_y_modulo(): void
     {
-        foreach (['index', 'store', 'importar', 'confirmar', 'cancelar', 'update'] as $nombre) {
+        foreach (['index', 'store', 'importar', 'confirmar', 'cancelar', 'update', 'lotes.index', 'lotes.confirmar-eliminar', 'lotes.eliminar'] as $nombre) {
             $middleware = Route::getRoutes()->getByName('admin.situaciones-finales.'.$nombre)->gatherMiddleware();
             $this->assertContains('auth', $middleware);
             $this->assertContains('modulo:situaciones-finales', $middleware);
@@ -46,17 +55,60 @@ class SituacionFinalTest extends TestCase
         $this->get(route('admin.situaciones-finales.index'))->assertRedirect(route('login'));
     }
 
+    public function test_lotes_se_cargan_paginados_y_filtrados_en_el_modal(): void
+    {
+        $this->withoutMiddleware([Authenticate::class, ModuloMiddleware::class]);
+        $usuario = \Mockery::mock(User::class)->makePartial();
+        $usuario->name = 'Usuario de prueba';
+        $usuario->setRelation('role', new Role(['nombre' => 'docente']));
+        $usuario->shouldReceive('getModulosPermitidos')->andReturn(collect());
+        $this->actingAs($usuario);
+        for ($i = 1; $i <= 12; $i++) {
+            LoteSituacionFinal::create(['archivo_zip' => sprintf('primaria-%02d.zip', $i)]);
+        }
+        LoteSituacionFinal::create(['archivo_zip' => 'secundaria.zip']);
+
+        $this->get(route('admin.situaciones-finales.index'))
+            ->assertOk()->assertSee('Ver lotes importados')->assertDontSee('primaria-12.zip');
+        $ruta = route('admin.situaciones-finales.lotes.index');
+        $primera = $this->get($ruta.'?buscar=primaria');
+        $primera->assertOk()->assertSee('primaria-12.zip')->assertDontSee('primaria-01.zip')
+            ->assertDontSee('secundaria.zip')->assertViewHas('lotes', fn ($lotes) => $lotes->total() === 12 && $lotes->count() === 10);
+        $this->get($ruta.'?buscar=primaria&page=2')
+            ->assertOk()->assertSee('primaria-01.zip')->assertDontSee('primaria-12.zip')
+            ->assertViewHas('lotes', fn ($lotes) => $lotes->total() === 12 && $lotes->count() === 2);
+        $this->get($ruta.'?buscar=inexistente')->assertOk()->assertSee('No se encontraron importaciones agrupadas.');
+        $this->getJson($ruta.'?buscar[]=invalido')->assertUnprocessable()->assertJsonValidationErrors('buscar');
+    }
+
     public function test_confirmacion_crea_registro_y_no_reemplaza_si_hubo_cambios(): void
     {
         $this->withoutMiddleware([Authenticate::class, ModuloMiddleware::class]);
         $dato = ['dni' => '00123456', 'anio' => 2025, 'situacion' => 'promovido', 'cursos' => [], 'archivo' => 'a.pdf', 'version' => null];
-        $this->withSession(['situaciones_importacion' => ['resultados' => [$dato], 'errores' => [], 'token' => 'test']])
+        $this->withSession(['situaciones_importacion' => ['resultados' => [$dato], 'errores' => [], 'token' => 'test', 'archivo_zip' => 'prueba.zip']])
             ->post(route('admin.situaciones-finales.confirmar'), ['token' => 'test'])->assertSessionHas('success');
         $this->assertDatabaseHas('situaciones_finales', ['dni' => '00123456', 'anio' => 2025, 'situacion' => 'promovido']);
         $dato['situacion'] = 'repite';
-        $this->withSession(['situaciones_importacion' => ['resultados' => [$dato], 'errores' => [], 'token' => 'test']])
+        $this->withSession(['situaciones_importacion' => ['resultados' => [$dato], 'errores' => [], 'token' => 'test', 'archivo_zip' => 'prueba.zip']])
             ->post(route('admin.situaciones-finales.confirmar'), ['token' => 'test'])->assertSessionHasErrors('archivo');
         $this->assertDatabaseHas('situaciones_finales', ['dni' => '00123456', 'situacion' => 'promovido']);
+        $this->assertDatabaseCount('lotes_situaciones_finales', 1);
+    }
+
+    public function test_confirmacion_fallida_no_deja_lote_ni_registros_parciales(): void
+    {
+        $this->withoutMiddleware([Authenticate::class, ModuloMiddleware::class]);
+        $base = ['anio' => 2025, 'situacion' => 'promovido', 'cursos' => [], 'archivo' => 'a.pdf', 'version' => null];
+        SituacionFinal::create(['dni' => '00123457', 'anio' => 2025, 'situacion' => 'repite', 'cursos' => [], 'archivo' => 'otro.pdf']);
+        $datos = [
+            'resultados' => [$base + ['dni' => '00123456'], $base + ['dni' => '00123457']],
+            'errores' => [], 'token' => 'test', 'archivo_zip' => 'prueba.zip',
+        ];
+        $this->withSession(['situaciones_importacion' => $datos])
+            ->post(route('admin.situaciones-finales.confirmar'), ['token' => 'test'])->assertSessionHasErrors('archivo');
+        $this->assertDatabaseCount('lotes_situaciones_finales', 0);
+        $this->assertDatabaseMissing('situaciones_finales', ['dni' => '00123456']);
+        $this->assertDatabaseHas('situaciones_finales', ['dni' => '00123457', 'situacion' => 'repite']);
     }
 
     public function test_edicion_exige_cursos_y_conserva_el_archivo(): void
@@ -165,10 +217,12 @@ class SituacionFinalTest extends TestCase
             $this->post(route('admin.situaciones-finales.importar'), ['archivo' => $archivo])->assertSessionHasNoErrors();
             $pendiente = session('situaciones_importacion');
             $this->assertNotNull($pendiente);
+            $this->assertSame('libretas.zip', $pendiente['archivo_zip']);
             $this->assertSame('grado/seccion/libreta.pdf', $pendiente['resultados'][0]['archivo']);
             $this->assertDatabaseCount('situaciones_finales', 0);
             $this->post(route('admin.situaciones-finales.confirmar'), ['token' => $pendiente['token']])->assertSessionHas('success');
             $this->assertDatabaseHas('situaciones_finales', ['dni' => '00123456', 'anio' => 2025, 'situacion' => 'promovido']);
+            $primero = SituacionFinal::where('dni', '00123456')->firstOrFail()->lote_id;
             $archivo = new UploadedFile($ruta, 'libretas.zip', 'application/zip', null, true);
             $this->post(route('admin.situaciones-finales.importar'), ['archivo' => $archivo])->assertSessionHasNoErrors();
             $revision = session('situaciones_importacion');
@@ -176,10 +230,44 @@ class SituacionFinalTest extends TestCase
             $this->post(route('admin.situaciones-finales.confirmar'), ['token' => 'revision-incorrecta'])->assertSessionHasErrors('archivo');
             $this->post(route('admin.situaciones-finales.confirmar'), ['token' => $revision['token']])->assertSessionHas('success');
             $this->assertDatabaseCount('situaciones_finales', 1);
+            $segundo = SituacionFinal::where('dni', '00123456')->firstOrFail()->lote_id;
+            $this->assertNotEquals($primero, $segundo);
+            $this->assertDatabaseCount('lotes_situaciones_finales', 2);
+            $this->delete(route('admin.situaciones-finales.lotes.eliminar', $primero), ['cantidad' => 0, 'confirmar' => 1])->assertSessionHas('success');
+            $this->assertDatabaseHas('situaciones_finales', ['dni' => '00123456', 'lote_id' => $segundo]);
         } finally {
             if (is_file($ruta)) {
                 unlink($ruta);
             }
         }
+    }
+
+    public function test_eliminar_lote_exige_confirmacion_y_protege_otros_registros(): void
+    {
+        $this->withoutMiddleware([Authenticate::class, ModuloMiddleware::class]);
+        $usuario = \Mockery::mock(User::class)->makePartial();
+        $usuario->name = 'Usuario de prueba';
+        $usuario->setRelation('role', new Role(['nombre' => 'docente']));
+        $usuario->shouldReceive('getModulosPermitidos')->andReturn(collect());
+        $this->actingAs($usuario);
+        $lote = LoteSituacionFinal::create(['archivo_zip' => 'libretas.zip']);
+        $otro = LoteSituacionFinal::create(['archivo_zip' => 'libretas.zip']);
+        $base = ['anio' => 2025, 'situacion' => 'promovido', 'cursos' => [], 'archivo' => 'libreta.pdf'];
+        $registro = SituacionFinal::create($base + ['dni' => '00123456', 'lote_id' => $lote->id]);
+        SituacionFinal::create($base + ['dni' => '00123457', 'lote_id' => $otro->id]);
+        SituacionFinal::create($base + ['dni' => '00123458']);
+        $ruta = route('admin.situaciones-finales.lotes.eliminar', $lote);
+        $this->get(route('admin.situaciones-finales.lotes.confirmar-eliminar', $lote))
+            ->assertOk()->assertSee('libretas.zip')->assertSee('No se restaurarán datos');
+        $this->delete($ruta, ['cantidad' => 1])->assertSessionHasErrors('confirmar');
+        $this->delete($ruta, ['cantidad' => 0, 'confirmar' => 1])->assertSessionHasErrors('cantidad');
+        $this->assertDatabaseCount('situaciones_finales', 3);
+        $registro->update(['situacion' => 'repite']);
+        $this->delete($ruta, ['cantidad' => 1, 'confirmar' => 1])->assertSessionHas('success');
+        $this->assertDatabaseMissing('situaciones_finales', ['dni' => '00123456']);
+        $this->assertDatabaseHas('situaciones_finales', ['dni' => '00123457', 'lote_id' => $otro->id]);
+        $this->assertDatabaseHas('situaciones_finales', ['dni' => '00123458', 'lote_id' => null]);
+        $this->assertDatabaseMissing('lotes_situaciones_finales', ['id' => $lote->id]);
+        $this->assertDatabaseHas('lotes_situaciones_finales', ['id' => $otro->id]);
     }
 }

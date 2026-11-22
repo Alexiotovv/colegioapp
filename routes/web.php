@@ -83,6 +83,9 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/importar', [SituacionFinalController::class, 'importar'])->name('importar');
             Route::post('/confirmar', [SituacionFinalController::class, 'confirmar'])->name('confirmar');
             Route::post('/cancelar', [SituacionFinalController::class, 'cancelar'])->name('cancelar');
+            Route::get('/lotes', [SituacionFinalController::class, 'listarLotes'])->name('lotes.index');
+            Route::get('/lotes/{lote}/eliminar', [SituacionFinalController::class, 'confirmarEliminarLote'])->name('lotes.confirmar-eliminar');
+            Route::delete('/lotes/{lote}', [SituacionFinalController::class, 'eliminarLote'])->name('lotes.eliminar');
             Route::put('/{situacionFinal}', [SituacionFinalController::class, 'update'])->name('update');
         });
         
