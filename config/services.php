@@ -2,6 +2,10 @@
 
 return [
 
+    'situaciones' => [
+        'python' => env('SITUACIONES_PYTHON', 'python'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

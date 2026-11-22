@@ -1,0 +1,21 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class SituacionFinal extends Model
+{
+    protected $table = 'situaciones_finales';
+
+    protected $fillable = ['dni', 'anio', 'situacion', 'cursos', 'archivo'];
+
+    protected $casts = ['cursos' => 'array', 'anio' => 'integer'];
+
+    public const ESTADOS = [
+        'promovido' => 'Promovido de grado',
+        'requiere_recuperacion' => 'Requiere Recuperación',
+        'repite' => 'Repite',
+        'no_registrada' => 'Situación no registrada',
+    ];
+}

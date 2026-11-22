@@ -15,6 +15,7 @@ use App\Models\ConfiguracionInstitucion;
 use App\Models\ConfiguracionLibreta;
 use App\Models\AnioAcademico;
 use App\Models\PagoImportado;
+use App\Models\SituacionFinal;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -277,7 +278,8 @@ class LibretaController extends Controller
         $periodosVisible = $this->obtenerPeriodosVisibles($periodos, $periodoSeleccionado);
         $nombrePeriodoSeleccionado = $periodoSeleccionado ? ($periodoSeleccionado->nombre_completo ?? $periodoSeleccionado->nombre) : null;
         
-        return view('libretas.previsualizar', compact('aula', 'matricula', 'matriculas', 'periodos', 'periodosVisible', 'configInstitucion', 'configLibreta', 'periodoSeleccionado', 'nombrePeriodoSeleccionado'));
+        $situacionesFinales = $this->situacionesParaLibretas($matricula ? collect([$matricula]) : ($matriculas ?? collect()), $periodoSeleccionado);
+        return view('libretas.previsualizar', compact('aula', 'matricula', 'matriculas', 'periodos', 'periodosVisible', 'configInstitucion', 'configLibreta', 'periodoSeleccionado', 'nombrePeriodoSeleccionado', 'situacionesFinales'));
     }
 
     public function previsualizarAula(Request $request)
@@ -323,7 +325,21 @@ class LibretaController extends Controller
         $periodosVisible = $this->obtenerPeriodosVisibles($periodos, $periodoSeleccionado);
         $nombrePeriodoSeleccionado = $periodoSeleccionado ? ($periodoSeleccionado->nombre_completo ?? $periodoSeleccionado->nombre) : null;
 
-        return view('libretas.previsualizar-aula', compact('aula', 'matriculas', 'periodos', 'periodosVisible', 'periodoSeleccionado', 'configInstitucion', 'configLibreta', 'nombrePeriodoSeleccionado'));
+        $situacionesFinales = $this->situacionesParaLibretas($matriculas, $periodoSeleccionado);
+        return view('libretas.previsualizar-aula', compact('aula', 'matriculas', 'periodos', 'periodosVisible', 'periodoSeleccionado', 'configInstitucion', 'configLibreta', 'nombrePeriodoSeleccionado', 'situacionesFinales'));
+    }
+
+    private function situacionesParaLibretas(Collection $matriculas, ?Periodo $periodo): Collection
+    {
+        if (!$periodo || (int) $periodo->orden !== 4) {
+            return collect();
+        }
+        $matriculas = new \Illuminate\Database\Eloquent\Collection($matriculas->all());
+        $matriculas->loadMissing(['alumno', 'aula.anioAcademico']);
+        $dnis = $matriculas->pluck('alumno.dni')->filter()->unique()->values();
+        $anios = $matriculas->pluck('aula.anioAcademico.anio')->filter()->unique()->values();
+        return SituacionFinal::whereIn('dni', $dnis)->whereIn('anio', $anios)->get()
+            ->keyBy(fn ($registro) => $registro->anio.'-'.$registro->dni);
     }
     
     /**

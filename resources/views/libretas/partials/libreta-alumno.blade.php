@@ -608,6 +608,14 @@
 
 
 
+@if(isset($situacionesFinales) && $periodoSeleccionado && (int) $periodoSeleccionado->orden === 4)
+    @php
+        $claveSituacion = ($aula->anioAcademico->anio ?? '').'-'.($alumno->dni ?? '');
+        $situacionFinal = $situacionesFinales->get($claveSituacion);
+    @endphp
+    @include('libretas.partials.situacion-final', ['situacionFinal' => $situacionFinal])
+@endif
+
 <!-- ==================== FIRMAS ==================== -->
 <div class="firmas">
     <div class="firma">

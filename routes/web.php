@@ -54,6 +54,7 @@ use App\Http\Controllers\RegistroEvaluacionActitudinalController;
 use App\Http\Controllers\EvaluacionActitudinalJerarquicoController;
 use App\Http\Controllers\CuadroDinamicoController;
 use App\Http\Controllers\ImportacionPagosController;
+use App\Http\Controllers\SituacionFinalController;
 use App\Http\Controllers\OrdenMeritoExportController;
 // Rutas públicas (sin autenticación)
 Route::middleware(['guest'])->group(function () {
@@ -75,6 +76,15 @@ Route::middleware(['auth'])->group(function () {
     
     // ==================== MÓDULOS DE ADMINISTRACIÓN (solo visible si tiene el módulo) ====================
     Route::prefix('admin')->name('admin.')->group(function () {
+
+        Route::middleware(['modulo:situaciones-finales'])->prefix('situaciones-finales')->name('situaciones-finales.')->group(function () {
+            Route::get('/', [SituacionFinalController::class, 'index'])->name('index');
+            Route::post('/manual', [SituacionFinalController::class, 'store'])->name('store');
+            Route::post('/importar', [SituacionFinalController::class, 'importar'])->name('importar');
+            Route::post('/confirmar', [SituacionFinalController::class, 'confirmar'])->name('confirmar');
+            Route::post('/cancelar', [SituacionFinalController::class, 'cancelar'])->name('cancelar');
+            Route::put('/{situacionFinal}', [SituacionFinalController::class, 'update'])->name('update');
+        });
         
         // Módulo: users
         Route::middleware(['modulo:users'])->group(function () {

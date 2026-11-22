@@ -7,6 +7,19 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Importación de situaciones finales
+
+El módulo **Importar situaciones finales** lee libretas PDF con texto seleccionable dentro de un ZIP, incluyendo sus subcarpetas. Identifica el DNI y año de la primera página y la situación de las dos últimas páginas. Antes de guardar se muestran los archivos que no se pudieron leer y los registros que reemplazarán datos existentes; debe confirmarse la importación. Los datos se vinculan por DNI y año académico y pueden editarse desde el módulo. La situación se muestra en las previsualizaciones al seleccionar el cuarto bimestre.
+
+Instalación en el servidor:
+
+1. Instalar Python 3 y ejecutar `python -m pip install -r requirements-libretas.txt` con el mismo intérprete que utilizará PHP.
+2. Si el intérprete no se encuentra como `python` en el PATH del servidor, configurar `SITUACIONES_PYTHON` en `.env` con su ruta absoluta y limpiar la caché de configuración con `php artisan config:clear`.
+3. Ejecutar `php artisan migrate`. El administrador recibe acceso inicial al módulo; otros roles o usuarios pueden habilitarse mediante los permisos del sistema.
+4. Verificar los límites `upload_max_filesize`, `post_max_size` y el tiempo máximo de ejecución de PHP para los ZIP previstos. El módulo admite hasta 50 MB por ZIP, 1000 PDF, 10 MB por PDF y 200 MB descomprimidos.
+
+Los PDF escaneados sin texto, cifrados o con formatos no reconocidos se notifican y no se importan. Revise las situaciones y cursos antes de confirmar. También pueden crearse registros manuales y editar su DNI, año, situación y cursos; cada combinación de DNI y año debe ser única. Los registros manuales se identifican como «Registro manual» en la columna de archivo. La sesión debe usar almacenamiento del lado del servidor (por ejemplo, `database` o `file`) para conservar la revisión pendiente.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
