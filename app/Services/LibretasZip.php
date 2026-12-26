@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Symfony\Component\Process\Exception\ProcessSignaledException;
 use Symfony\Component\Process\Process;
 use ZipArchive;
 
@@ -76,7 +77,22 @@ class LibretasZip
                     $url,
                 ]);
                 $proceso->setTimeout(120);
-                $proceso->mustRun();
+                if (PHP_OS_FAMILY !== 'Windows') {
+                    $proceso->setEnv([
+                        'HOME' => $directorio,
+                        'XDG_CACHE_HOME' => $directorio.DIRECTORY_SEPARATOR.'cache',
+                        'XDG_CONFIG_HOME' => $directorio.DIRECTORY_SEPARATOR.'config',
+                    ]);
+                }
+                try {
+                    $proceso->mustRun();
+                } catch (ProcessSignaledException $e) {
+                    $error = trim($proceso->getErrorOutput());
+                    if ($error !== '') {
+                        logger()->error('El navegador de libretas terminó inesperadamente.', ['error_navegador' => $error]);
+                    }
+                    throw $e;
+                }
                 if (!is_file($pdfPath) || file_get_contents($pdfPath, false, null, 0, 5) !== '%PDF-' || !$zip->addFile($pdfPath, $nombres[$indice])) {
                     throw new RuntimeException('No se pudo agregar una libreta PDF al ZIP.');
                 }

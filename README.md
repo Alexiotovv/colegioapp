@@ -28,6 +28,8 @@ En **Exportar Libretas**, seleccione aula y periodo y pulse **Descargar Libretas
 
 El servidor necesita la extensión ZIP de PHP y Google Chrome o Chromium con soporte para ejecución sin interfaz. Configure `LIBRETAS_CHROME` en `.env` con la ruta absoluta del ejecutable; por defecto se usa Chrome en su ubicación habitual de Windows o `chromium` en otros sistemas. Después de cambiar la configuración, ejecute `php artisan config:clear`. El usuario del servidor web debe poder ejecutar el navegador y escribir en `storage/app/private`. La generación puede tardar según el tamaño del aula; ajuste los tiempos límite del servidor web y de PHP si fuera necesario.
 
+En Linux, la exportación proporciona al navegador directorios temporales privados para su entorno y caché. Si el navegador termina inesperadamente, revise su salida en los registros de Laravel; no es necesario ejecutar Chrome como root ni desactivar su sandbox.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
