@@ -101,7 +101,23 @@ class DescargarLibretasZipTest extends TestCase
         ]);
         DB::table('situaciones_finales')->insert([
             ['dni' => '00123456', 'anio' => 2025, 'situacion' => 'promovido', 'cursos' => '[]'],
+            ['dni' => '00123457', 'anio' => 2025, 'situacion' => 'repite', 'cursos' => '["Ciencia","Arte"]'],
         ]);
+    }
+
+    public function test_previsualizaciones_muestran_situacion_del_alumno_en_cuarto_bimestre(): void
+    {
+        $this->withoutMiddleware([Authenticate::class, ModuloMiddleware::class]);
+        DB::table('periodos')->insert(['id' => 2, 'anio_academico_id' => 1, 'nombre' => 'III Bimestre', 'orden' => 3]);
+
+        $this->get(route('admin.libretas.previsualizar', ['matricula_id' => 2, 'periodo_id' => 1]))
+            ->assertOk()->assertSee('Permanece en el Grado')->assertSee('Ciencia - Arte')->assertDontSee('>Repite<', false);
+        $this->get(route('admin.libretas.previsualizar', ['matricula_id' => 1, 'periodo_id' => 1]))
+            ->assertOk()->assertSee('Promovido de grado')->assertDontSee('Permanece en el Grado');
+        $this->get(route('admin.libretas.previsualizar-aula', ['aula_id' => 1, 'periodo_id' => 1]))
+            ->assertOk()->assertSee('Promovido de grado')->assertSee('Permanece en el Grado')->assertSee('Ciencia - Arte');
+        $this->get(route('admin.libretas.previsualizar', ['matricula_id' => 2, 'periodo_id' => 2]))
+            ->assertOk()->assertDontSee('Permanece en el Grado');
     }
 
     public function test_ruta_protegida_y_filtro_validado(): void
@@ -161,6 +177,10 @@ with zipfile.ZipFile(sys.argv[1]) as z:
         assert "Matemática" in text and "Resuelve problemas" in text, text
         if expected == "Ana":
             assert "Promovido" in text, text
+            assert "Permanece en el Grado" not in text, text
+        else:
+            assert "Permanece en el Grado" in text and "Repite" not in text, text
+            assert "Ciencia - Arte" in " ".join(text.split()), text
         for page in pdf.pages:
             assert abs(float(page.mediabox.width) - 595.28) < 1
             assert abs(float(page.mediabox.height) - 841.89) < 1

@@ -18,4 +18,6 @@ class SituacionFinal extends Model
         'repite' => 'Permanece en el Grado',
         'no_registrada' => 'Situación no registrada',
     ];
+
+    public const SITUACIONES_CON_CURSOS = ['requiere_recuperacion', 'repite'];
 }

@@ -191,7 +191,7 @@ class SituacionFinalController extends Controller
         if ($datos['situacion'] === 'requiere_recuperacion' && !$cursos) {
             throw ValidationException::withMessages(['cursos' => 'Ingrese al menos un curso para recuperación.']);
         }
-        $datos['cursos'] = $datos['situacion'] === 'requiere_recuperacion' ? $cursos : [];
+        $datos['cursos'] = in_array($datos['situacion'], SituacionFinal::SITUACIONES_CON_CURSOS, true) ? $cursos : [];
         return $datos;
     }
 

@@ -144,6 +144,26 @@ class SituacionFinalTest extends TestCase
         $this->assertSame([], SituacionFinal::where('anio', 2026)->firstOrFail()->cursos);
     }
 
+    public function test_permanencia_permite_guardar_editar_y_vaciar_cursos(): void
+    {
+        $this->withoutMiddleware([Authenticate::class, ModuloMiddleware::class]);
+        $base = ['dni' => '00123456', 'anio' => 2025, 'situacion' => 'repite'];
+        $this->post(route('admin.situaciones-finales.store'), $base + ['cursos' => " Matemática \n Inglés "])
+            ->assertSessionHas('success');
+        $registro = SituacionFinal::where('dni', $base['dni'])->firstOrFail();
+        $this->assertSame(['Matemática', 'Inglés'], $registro->cursos);
+
+        $registro->update(['archivo' => 'importado.pdf']);
+        $ruta = route('admin.situaciones-finales.update', $registro);
+        $this->put($ruta, $base + ['cursos' => "Ciencia\nArte"])->assertSessionHas('success');
+        $this->assertSame(['Ciencia', 'Arte'], $registro->fresh()->cursos);
+        $this->assertSame('importado.pdf', $registro->fresh()->archivo);
+        $this->put($ruta, $base + ['cursos' => ''])->assertSessionHas('success');
+        $this->assertSame([], $registro->fresh()->cursos);
+        $this->put($ruta, array_merge($base, ['situacion' => 'promovido', 'cursos' => 'Arte']))->assertSessionHas('success');
+        $this->assertSame([], $registro->fresh()->cursos);
+    }
+
     public function test_editar_no_permite_colision_de_dni_y_anio(): void
     {
         $this->withoutMiddleware([Authenticate::class, ModuloMiddleware::class]);
@@ -183,6 +203,10 @@ class SituacionFinalTest extends TestCase
         $this->view('libretas.partials.situacion-final', ['situacionFinal' => null])->assertSee('Situación no registrada');
         $this->view('libretas.partials.situacion-final', ['situacionFinal' => new SituacionFinal(['situacion' => 'repite', 'cursos' => []])])
             ->assertSee('Permanece en el Grado')->assertDontSee('>Repite<', false);
+        $this->view('libretas.partials.situacion-final', ['situacionFinal' => new SituacionFinal(['situacion' => 'repite', 'cursos' => ['Ciencia', 'Arte']])])
+            ->assertSee('Permanece en el Grado')->assertSee('Ciencia - Arte');
+        $this->view('libretas.partials.situacion-final', ['situacionFinal' => new SituacionFinal(['situacion' => 'promovido', 'cursos' => ['Ciencia']])])
+            ->assertDontSee('Ciencia');
     }
 
     public function test_situacion_existente_muestra_nuevo_nombre_y_conserva_su_valor(): void
