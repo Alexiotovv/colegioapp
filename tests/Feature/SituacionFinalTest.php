@@ -181,6 +181,31 @@ class SituacionFinalTest extends TestCase
             ->assertSee('margin-top: 4px; line-height: 1.4;', false)
             ->assertSee('<td style="text-align: center;">', false);
         $this->view('libretas.partials.situacion-final', ['situacionFinal' => null])->assertSee('Situación no registrada');
+        $this->view('libretas.partials.situacion-final', ['situacionFinal' => new SituacionFinal(['situacion' => 'repite', 'cursos' => []])])
+            ->assertSee('Permanece en el Grado')->assertDontSee('>Repite<', false);
+    }
+
+    public function test_situacion_existente_muestra_nuevo_nombre_y_conserva_su_valor(): void
+    {
+        $this->withoutMiddleware([Authenticate::class, ModuloMiddleware::class]);
+        $usuario = \Mockery::mock(User::class)->makePartial();
+        $usuario->name = 'Usuario de prueba';
+        $usuario->setRelation('role', new Role(['nombre' => 'docente']));
+        $usuario->shouldReceive('getModulosPermitidos')->andReturn(collect());
+        $this->actingAs($usuario);
+        $registro = SituacionFinal::create(['dni' => '00123456', 'anio' => 2025, 'situacion' => 'repite', 'cursos' => [], 'archivo' => 'a.pdf']);
+        $pendiente = ['archivo_zip' => 'prueba.zip', 'errores' => [], 'token' => 'test', 'resultados' => [[
+            'dni' => '00123456', 'anio' => 2025, 'situacion' => 'repite', 'cursos' => [], 'archivo' => 'a.pdf', 'version' => null,
+        ]]];
+
+        $respuesta = $this->withSession(['situaciones_importacion' => $pendiente])
+            ->get(route('admin.situaciones-finales.index'))
+            ->assertOk()->assertDontSee('>Repite<', false);
+        $this->assertSame(4, substr_count($respuesta->getContent(), 'Permanece en el Grado'));
+        $this->put(route('admin.situaciones-finales.update', $registro), [
+            'dni' => '00123456', 'anio' => 2025, 'situacion' => 'repite',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('repite', $registro->fresh()->situacion);
     }
 
     public function test_situaciones_se_buscan_por_dni_y_anio_solo_en_cuarto_bimestre(): void

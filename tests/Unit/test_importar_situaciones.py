@@ -58,7 +58,13 @@ class ImportacionTest(unittest.TestCase):
                 self.assertEqual(dato["cursos"], ["COMUNICACIÓN", "INGLÉS", "MATEMÁTICA"])
 
     def test_otros_estados_y_desconocido(self):
-        for texto, esperado in [("Promovido de Grado", "promovido"), ("Repite", "repite"), ("Pendiente", "no_registrada")]:
+        for texto, esperado in [
+            ("Promovido de Grado", "promovido"),
+            ("Repite", "repite"),
+            ("Permanece en el Grado", "repite"),
+            ("PERMANECE\nEN EL GRADO", "repite"),
+            ("Pendiente", "no_registrada"),
+        ]:
             with self.subTest(texto=texto), patch.object(importar, "PdfReader", lambda archivo: Lector(archivo, texto)):
                 self.assertEqual(importar.leer_pdf(b"pdf", "a.pdf")["situacion"], esperado)
 

@@ -36,7 +36,7 @@ def leer_pdf(datos, nombre):
         situacion = "requiere_recuperacion"
     elif re.search(r"promovido\s+de\s+grado", encabezado):
         situacion = "promovido"
-    elif re.search(r"\brepite\b", encabezado):
+    elif re.search(r"\brepite\b|\bpermanece\s+en\s+el\s+grado\b", encabezado):
         situacion = "repite"
     else:
         situacion = "no_registrada"

@@ -15,7 +15,7 @@ class SituacionFinal extends Model
     public const ESTADOS = [
         'promovido' => 'Promovido de grado',
         'requiere_recuperacion' => 'Requiere Recuperación',
-        'repite' => 'Repite',
+        'repite' => 'Permanece en el Grado',
         'no_registrada' => 'Situación no registrada',
     ];
 }

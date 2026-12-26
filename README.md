@@ -20,6 +20,8 @@ Instalación en el servidor:
 
 Los PDF escaneados sin texto, cifrados o con formatos no reconocidos se notifican y no se importan. Revise las situaciones y cursos antes de confirmar. También pueden crearse registros manuales y editar su DNI, año, situación y cursos; cada combinación de DNI y año debe ser única. Los registros manuales se identifican como «Registro manual» en la columna de archivo. La sesión debe usar almacenamiento del lado del servidor (por ejemplo, `database` o `file`) para conservar la revisión pendiente.
 
+La situación «Permanece en el Grado» conserva el código interno `repite`; la importación reconoce tanto el texto nuevo como «Repite» en los PDF existentes.
+
 Cada importación confirmada se agrupa por ZIP y fecha. El módulo permite eliminar un lote previa confirmación: se eliminan únicamente los registros que todavía pertenecen al lote, incluidos los editados; los reasignados a importaciones posteriores no se eliminan. La eliminación no restaura los datos que hubieran sido reemplazados. Los registros anteriores a esta función no tienen un ZIP identificable y permanecen sin agrupar.
 
 ## Descargar libretas por aula
