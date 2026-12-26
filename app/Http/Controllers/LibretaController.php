@@ -16,9 +16,12 @@ use App\Models\ConfiguracionLibreta;
 use App\Models\AnioAcademico;
 use App\Models\PagoImportado;
 use App\Models\SituacionFinal;
+use App\Services\LibretasZip;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class LibretaController extends Controller
 {
@@ -284,6 +287,41 @@ class LibretaController extends Controller
 
     public function previsualizarAula(Request $request)
     {
+        return view('libretas.previsualizar-aula', $this->datosPrevisualizacionAula($request));
+    }
+
+    public function descargarZip(Request $request, LibretasZip $exportador)
+    {
+        $request->validate([
+            'aula_id' => ['required', 'integer', Rule::exists('aulas', 'id')->whereNull('deleted_at')],
+            'periodo_id' => ['required', 'integer', 'exists:periodos,id'],
+            'solo_pagos_al_dia' => ['nullable', 'boolean'],
+            'mes_limite' => [
+                Rule::requiredIf($request->boolean('solo_pagos_al_dia')),
+                'nullable',
+                Rule::in(['marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre']),
+            ],
+        ]);
+
+        $datos = $this->datosPrevisualizacionAula($request);
+        if ($datos['matriculas']->isEmpty()) {
+            throw ValidationException::withMessages(['exportacion' => 'No hay alumnos que cumplan los filtros seleccionados.']);
+        }
+
+        try {
+            [$archivo, $nombre] = $exportador->generar($datos);
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            report($e);
+            throw ValidationException::withMessages(['exportacion' => 'No se pudo generar el ZIP. Revise la configuración del navegador y los registros del servidor.']);
+        }
+
+        return response()->download($archivo, $nombre, ['Content-Type' => 'application/zip'])->deleteFileAfterSend(true);
+    }
+
+    private function datosPrevisualizacionAula(Request $request): array
+    {
         $aulaId = $request->aula_id;
         $periodoId = $request->periodo_id;
         $soloPagosAlDia = $request->boolean('solo_pagos_al_dia', false);
@@ -326,7 +364,7 @@ class LibretaController extends Controller
         $nombrePeriodoSeleccionado = $periodoSeleccionado ? ($periodoSeleccionado->nombre_completo ?? $periodoSeleccionado->nombre) : null;
 
         $situacionesFinales = $this->situacionesParaLibretas($matriculas, $periodoSeleccionado);
-        return view('libretas.previsualizar-aula', compact('aula', 'matriculas', 'periodos', 'periodosVisible', 'periodoSeleccionado', 'configInstitucion', 'configLibreta', 'nombrePeriodoSeleccionado', 'situacionesFinales'));
+        return compact('aula', 'matriculas', 'periodos', 'periodosVisible', 'periodoSeleccionado', 'configInstitucion', 'configLibreta', 'nombrePeriodoSeleccionado', 'situacionesFinales');
     }
 
     private function situacionesParaLibretas(Collection $matriculas, ?Periodo $periodo): Collection

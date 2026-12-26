@@ -22,6 +22,12 @@ Los PDF escaneados sin texto, cifrados o con formatos no reconocidos se notifica
 
 Cada importación confirmada se agrupa por ZIP y fecha. El módulo permite eliminar un lote previa confirmación: se eliminan únicamente los registros que todavía pertenecen al lote, incluidos los editados; los reasignados a importaciones posteriores no se eliminan. La eliminación no restaura los datos que hubieran sido reemplazados. Los registros anteriores a esta función no tienen un ZIP identificable y permanecen sin agrupar.
 
+## Descargar libretas por aula
+
+En **Exportar Libretas**, seleccione aula y periodo y pulse **Descargar Libretas ZIP**. Se aplican las mismas opciones de pagos que en la previsualización. El ZIP contiene un PDF A4 por alumno, con apellidos, nombres y DNI; si faltan DNI o hay nombres de archivo duplicados, deben corregirse antes de descargar.
+
+El servidor necesita la extensión ZIP de PHP y Google Chrome o Chromium con soporte para ejecución sin interfaz. Configure `LIBRETAS_CHROME` en `.env` con la ruta absoluta del ejecutable; por defecto se usa Chrome en su ubicación habitual de Windows o `chromium` en otros sistemas. Después de cambiar la configuración, ejecute `php artisan config:clear`. El usuario del servidor web debe poder ejecutar el navegador y escribir en `storage/app/private`. La generación puede tardar según el tamaño del aula; ajuste los tiempos límite del servidor web y de PHP si fuera necesario.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

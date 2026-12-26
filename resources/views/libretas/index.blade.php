@@ -171,6 +171,9 @@
                 <button class="btn btn-info" id="btnPrevisualizarAula" style="display: none;">
                     <i class="fas fa-eye me-2"></i> Previsualizar Todo el Aula
                 </button>
+                <button class="btn btn-success" id="btnDescargarZip" style="display: none;">
+                    <i class="fas fa-file-archive me-2"></i> Descargar Libretas ZIP
+                </button>
             </div>
         </div>
     </div>
@@ -194,6 +197,9 @@
 @section('scripts')
 <script>
 $(document).ready(function() {
+    @if($errors->any())
+        Swal.fire('Atención', @json($errors->first()), 'warning');
+    @endif
     // Disable periodo by default; enable/reset when aula changes. Automatic load when periodo changes.
     $('#periodo_id').prop('disabled', true);
     $('#mesLimite').prop('disabled', true);
@@ -218,12 +224,14 @@ $(document).ready(function() {
         $('#totalCount').text('0');
         $('#btnExportarAula').hide();
         $('#btnPrevisualizarAula').hide();
+        $('#btnDescargarZip').hide();
     });
 
     $('#periodo_id').on('change', function() {
         let aulaId = $('#aula_id').val();
         let periodoId = $('#periodo_id').val();
 
+        $('#btnPrevisualizarAula, #btnDescargarZip').hide();
         if (!aulaId || !periodoId) {
             return;
         }
@@ -240,6 +248,9 @@ $(document).ready(function() {
             method: 'GET',
             data: { aula_id: aulaId },
             success: function(response) {
+                if ($('#aula_id').val() != aulaId || $('#periodo_id').val() != periodoId) {
+                    return;
+                }
                 let html = '';
                 let total = response.length;
 
@@ -273,6 +284,7 @@ $(document).ready(function() {
                 $('#studentsList').show();
                 $('#btnExportarAula').show().data('aula-id', aulaId).data('periodo-id', periodoId);
                 $('#btnPrevisualizarAula').show().data('aula-id', aulaId).data('periodo-id', periodoId);
+                $('#btnDescargarZip').show().data('aula-id', aulaId).data('periodo-id', periodoId);
             },
             error: function() {
                 Swal.fire('Error', 'Error al cargar alumnos', 'error');
@@ -326,6 +338,30 @@ $(document).ready(function() {
         }
         
         window.open(url, '_blank');
+    });
+
+    $('#btnDescargarZip').on('click', function() {
+        let soloPagosAlDia = $('#soloPagosAlDia').is(':checked');
+        let mesLimite = $('#mesLimite').val();
+        if (soloPagosAlDia && !mesLimite) {
+            Swal.fire('Atención', 'Selecciona el mes límite para aplicar el filtro de pagos al día.', 'warning');
+            return;
+        }
+
+        let form = $('<form>', { method: 'POST', action: '{{ route("admin.libretas.descargar-zip") }}' });
+        let datos = {
+            _token: '{{ csrf_token() }}',
+            aula_id: $(this).data('aula-id'),
+            periodo_id: $(this).data('periodo-id'),
+            solo_pagos_al_dia: soloPagosAlDia ? '1' : '0',
+            mes_limite: mesLimite || ''
+        };
+        $.each(datos, function(nombre, valor) {
+            form.append($('<input>', { type: 'hidden', name: nombre, value: valor }));
+        });
+        $('body').append(form);
+        form.trigger('submit');
+        form.remove();
     });
 });
 

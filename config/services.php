@@ -6,6 +6,12 @@ return [
         'python' => env('SITUACIONES_PYTHON', 'python'),
     ],
 
+    'libretas' => [
+        'chrome' => env('LIBRETAS_CHROME', PHP_OS_FAMILY === 'Windows'
+            ? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
+            : 'chromium'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

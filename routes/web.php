@@ -518,6 +518,7 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/libretas', [LibretaController::class, 'index'])->name('libretas.index');
             Route::get('/libretas/alumnos-by-aula', [LibretaController::class, 'getAlumnosByAula'])->name('libretas.alumnos-by-aula');
             Route::post('/libretas/exportar-aula', [LibretaController::class, 'exportarAula'])->name('libretas.exportar-aula');
+            Route::post('/libretas/descargar-zip', [LibretaController::class, 'descargarZip'])->name('libretas.descargar-zip');
             Route::post('/libretas/exportar-alumno', [LibretaController::class, 'exportarAlumno'])->name('libretas.exportar-alumno');
             Route::get('/libretas/previsualizar', [LibretaController::class, 'previsualizar'])->name('libretas.previsualizar');
             Route::get('/libretas/previsualizar-aula', [LibretaController::class, 'previsualizarAula'])->name('libretas.previsualizar-aula');
